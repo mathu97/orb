@@ -15,6 +15,12 @@ import {
 import { completionScript } from "./commands/completion";
 import { setupCommand } from "./commands/setup";
 import { depsCheckCommand, depsInstallCommand } from "./commands/deps";
+import {
+  transcriptsListCommand,
+  transcriptsShowCommand,
+  transcriptsRmCommand,
+  transcriptsPathCommand,
+} from "./commands/transcripts";
 
 function handleError(e: unknown): never {
   if (e instanceof OrbError) {
@@ -62,6 +68,7 @@ program
   .option("--no-enhance", "skip the LLM cleanup / speaker-identification pass")
   .option("--no-diarize", "disable speaker diarization")
   .option("--keep-audio", "keep the downloaded audio file")
+  .option("--no-save", "don't save to the local transcript library")
   .action(async (url: string, opts) => {
     await transcribeCommand(url, {
       dgModel: opts.dgModel,
@@ -73,6 +80,7 @@ program
       enhance: opts.enhance,
       diarize: opts.diarize,
       keepAudio: opts.keepAudio,
+      save: opts.save,
     });
   });
 
@@ -81,6 +89,20 @@ program.command("setup").description("Interactive first-time setup (central fold
 const deps = program.command("deps").description("Check or install external dependencies (yt-dlp)");
 deps.command("check", { isDefault: true }).description("Report dependency status").action(depsCheckCommand);
 deps.command("install").description("Install missing dependencies (self-contained yt-dlp)").action(depsInstallCommand);
+
+const transcripts = program
+  .command("transcripts")
+  .alias("ls")
+  .description("Browse your saved transcriptions");
+transcripts.command("list", { isDefault: true }).alias("ls").description("List saved transcriptions").action(transcriptsListCommand);
+transcripts
+  .command("show <id>")
+  .description("Print a saved transcription (by id, url, or title)")
+  .option("-f, --format <fmt>", "output format: md | txt | srt | json")
+  .option("-o, --out <file>", "write to a file instead of stdout")
+  .action((id: string, opts) => transcriptsShowCommand(id, opts));
+transcripts.command("rm <id>").description("Delete a saved transcription").action(transcriptsRmCommand);
+transcripts.command("path").description("Print the transcripts folder path").action(transcriptsPathCommand);
 
 const auth = program.command("auth").description("Manage provider credentials");
 auth

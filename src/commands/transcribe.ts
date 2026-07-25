@@ -8,6 +8,7 @@ import { inferSpeakerNames, cleanTurns, hasLlmAuth } from "../lib/llm";
 import { resolveKey } from "../lib/credentials";
 import { providerFromModel } from "../lib/providers";
 import { loadConfig } from "../lib/config";
+import { saveTranscript } from "../lib/library";
 import { Spinner, success, info, warn } from "../lib/ui";
 import { OrbError } from "../lib/errors";
 
@@ -21,6 +22,7 @@ export interface TranscribeCliOpts {
   enhance?: boolean;
   diarize?: boolean;
   keepAudio?: boolean;
+  save?: boolean;
 }
 
 export async function transcribeCommand(url: string, cli: TranscribeCliOpts): Promise<void> {
@@ -125,7 +127,32 @@ export async function transcribeCommand(url: string, cli: TranscribeCliOpts): Pr
     }
     turns = mergeAdjacent(turns);
 
-    // 5. Output
+    // 5. Save to the local library (unless --no-save)
+    if (cli.save !== false) {
+      try {
+        const id = meta.id || `t-${Date.now()}`;
+        saveTranscript({
+          id,
+          url: meta.webpageUrl,
+          title: meta.title,
+          uploader: meta.uploader,
+          channel: meta.channel,
+          durationSec: dz.durationSec,
+          speakerCount: dz.speakerCount,
+          detectedLanguage: dz.detectedLanguage,
+          dgModel,
+          llm: enhance ? llm : undefined,
+          enhanced: enhance && hasLlmAuth(llm),
+          createdAt: new Date().toISOString(),
+          turns,
+        });
+        info(`Saved to library (id: ${pc.cyan(id)}) — view later with \`orb transcripts show ${id}\``);
+      } catch (e) {
+        warn(`Could not save to library: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+
+    // 6. Output
     const output = render(format, turns, {
       title: meta.title,
       url: meta.webpageUrl,

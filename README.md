@@ -19,6 +19,7 @@ orb transcribe https://www.youtube.com/watch?v=…
 - **Reuse your Claude subscription** — `orb auth login anthropic --oauth` signs in with Claude (the same OAuth flow Claude Code uses) so the LLM step runs on your plan, not a metered API key.
 - **Secure local credentials** — keys/tokens live in `~/.config/orb/credentials.json` (chmod `600`), never in the repo or env files. Env vars (`DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY`, …) are honored as a fallback.
 - **Output formats** — `md` (default), `txt`, `srt`, `json`. Prints to stdout (pipe-friendly) or `--out file`.
+- **Local library** — every transcription (metadata + turns) is saved to the orb folder; browse and re-export them anytime with `orb ls` / `orb transcripts show <id>` (no re-transcribing). `--no-save` opts out.
 - **QoL** — spinners/progress on stderr, grouped colored `--help`, "did you mean?" suggestions, shell completion, and an `orb setup` onboarding flow.
 
 ## Install
@@ -85,6 +86,22 @@ orb transcribe https://youtu.be/VIDEO --speakers "Host,Guest" -l en --llm openai
 | `--no-enhance` | skip the LLM cleanup / speaker-ID pass |
 | `--no-diarize` | disable speaker diarization |
 | `--keep-audio` | keep the downloaded audio file |
+
+## Your transcript library
+
+Every run is saved (metadata + speaker-attributed turns) under the orb folder, so
+you can find and re-export past transcripts without re-transcribing.
+
+```bash
+orb ls                              # list all saved transcriptions (id, date, speakers, length, title)
+orb transcripts show <id>           # print one as markdown (accepts id, url, or a title fragment)
+orb transcripts show <id> -f srt -o talk.srt   # re-export in any format
+orb transcripts rm <id>             # delete one
+orb transcripts path                # where they live
+```
+
+Records are JSON at `~/.config/orb/transcripts/<video-id>.json`. Skip saving a run
+with `orb transcribe <url> --no-save`.
 
 ## Configuration
 
