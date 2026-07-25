@@ -8,7 +8,14 @@ import {
   resolveKey,
   setApiKey,
 } from "../lib/credentials";
-import { buildAuthorizeUrl, createPkce, exchangeCode, openBrowser } from "../lib/oauth";
+import {
+  buildAuthorizeUrl,
+  createPkce,
+  exchangeCode,
+  openBrowser,
+  parseCodeInput,
+  startLoopbackServer,
+} from "../lib/oauth";
 import { success, info, warn, dim } from "../lib/ui";
 import { OrbError } from "../lib/errors";
 import { credentialsPath } from "../lib/paths";
@@ -77,24 +84,58 @@ export async function loginCommand(
 
 async function claudeOAuthLogin(): Promise<void> {
   const pkce = createPkce();
-  const url = buildAuthorizeUrl(pkce);
+  const server = await startLoopbackServer();
+  const url = buildAuthorizeUrl(pkce, server.redirectUri);
+
   info("Opening your browser to authorize orb with your Claude account…");
   dim(url);
   openBrowser(url);
-  info("After approving, copy the code shown on the page (it looks like `code#state`).");
+  info("Waiting for you to approve in the browser…");
 
-  if (!process.stdin.isTTY) {
-    throw new OrbError("Claude OAuth needs an interactive terminal to paste the code.");
+  try {
+    // Resolve via the local callback, or a pasted redirect URL / code (for a
+    // browser on another machine). Whichever happens first wins.
+    const manual = process.stdin.isTTY ? promptLine("…or paste the redirect URL / code here: ") : null;
+    const winner = await Promise.race<{ code: string; state?: string }>([
+      server.waitForCode,
+      manual
+        ? manual.promise.then((v) => (v ? parseCodeInput(v) : new Promise<never>(() => {})))
+        : new Promise<never>(() => {}),
+    ]);
+    manual?.cancel();
+
+    await exchangeCode({
+      code: winner.code,
+      state: winner.state,
+      verifier: pkce.verifier,
+      redirectUri: server.redirectUri,
+      expectedState: pkce.state,
+    });
+    success("Authorized Claude via OAuth — orb will use your Claude subscription for LLM steps.");
+  } finally {
+    server.close();
   }
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const code: string = await new Promise((resolve) => rl.question("Paste the code here: ", (a) => {
-    rl.close();
-    resolve(a.trim());
-  }));
-  if (!code) throw new OrbError("No code provided.");
+}
 
-  await exchangeCode(code, pkce);
-  success("Authorized Claude via OAuth — orb will use your Claude subscription for LLM steps.");
+/** A cancellable single-line prompt. Resolves null if cancelled. */
+function promptLine(query: string): { promise: Promise<string | null>; cancel: () => void } {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  let done: (v: string | null) => void = () => {};
+  const promise = new Promise<string | null>((resolve) => {
+    done = resolve;
+    rl.question(query, (a) => resolve(a.trim() || null));
+  });
+  return {
+    promise,
+    cancel: () => {
+      try {
+        rl.close();
+      } catch {
+        /* ignore */
+      }
+      done(null);
+    },
+  };
 }
 
 export function logoutCommand(providerArg: string): void {
