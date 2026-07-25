@@ -88,6 +88,7 @@ export function startOpenAILoopback(): Promise<OpenAILoopback> {
         waitForCode,
         close: () => {
           try {
+            (server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.();
             server.close();
           } catch {
             /* ignore */

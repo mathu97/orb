@@ -109,4 +109,16 @@ program
     process.stdout.write(completionScript(shell) + "\n");
   });
 
-program.parseAsync(process.argv).catch(handleError);
+program
+  .parseAsync(process.argv)
+  .then(() => {
+    // An interactive readline prompt leaves stdin resumed, which keeps the event
+    // loop alive after the command is done. Release it so the process exits.
+    try {
+      process.stdin.pause();
+      process.stdin.unref?.();
+    } catch {
+      /* ignore */
+    }
+  })
+  .catch(handleError);

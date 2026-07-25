@@ -111,6 +111,7 @@ export function startLoopbackServer(): Promise<LoopbackServer> {
         waitForCode,
         close: () => {
           try {
+            (server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.();
             server.close();
           } catch {
             /* ignore */
