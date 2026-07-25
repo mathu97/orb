@@ -2,8 +2,20 @@ import fs from "fs";
 import pc from "picocolors";
 import { listTranscripts, getTranscript, removeTranscript, transcriptsDir } from "../lib/library";
 import { render, FORMATS } from "../lib/transcript";
+import { copyToClipboard } from "../lib/clipboard";
 import { info, success, warn } from "../lib/ui";
 import { OrbError } from "../lib/errors";
+
+function renderRecord(idOrUrl: string, format: string): { title: string; output: string } {
+  const rec = getTranscript(idOrUrl);
+  if (!rec) throw new OrbError(`No saved transcription matching '${idOrUrl}'.`, "List them with: `orb transcripts list`");
+  const fmt = format.toLowerCase();
+  if (!(FORMATS as readonly string[]).includes(fmt)) {
+    throw new OrbError(`Unknown --format '${fmt}'.`, `Choose one of: ${FORMATS.join(", ")}`);
+  }
+  const output = render(fmt, rec.turns, { title: rec.title, url: rec.url, uploader: rec.uploader ?? rec.channel });
+  return { title: rec.title || rec.id, output };
+}
 
 function fmtDuration(sec?: number): string {
   if (!sec) return "";
@@ -37,19 +49,21 @@ export function transcriptsListCommand(): void {
 }
 
 export function transcriptsShowCommand(idOrUrl: string, opts: { format?: string; out?: string }): void {
-  const rec = getTranscript(idOrUrl);
-  if (!rec) throw new OrbError(`No saved transcription matching '${idOrUrl}'.`, "List them with: `orb transcripts list`");
   const format = (opts.format ?? "md").toLowerCase();
-  if (!(FORMATS as readonly string[]).includes(format)) {
-    throw new OrbError(`Unknown --format '${format}'.`, `Choose one of: ${FORMATS.join(", ")}`);
-  }
-  const output = render(format, rec.turns, { title: rec.title, url: rec.url, uploader: rec.uploader ?? rec.channel });
+  const { output } = renderRecord(idOrUrl, format);
   if (opts.out) {
     fs.writeFileSync(opts.out, output);
     success(`Wrote ${format.toUpperCase()} → ${opts.out}`);
   } else {
     process.stdout.write(output);
   }
+}
+
+export async function transcriptsCopyCommand(idOrUrl: string, opts: { format?: string }): Promise<void> {
+  const format = (opts.format ?? "md").toLowerCase();
+  const { title, output } = renderRecord(idOrUrl, format);
+  await copyToClipboard(output);
+  success(`Copied ${format.toUpperCase()} transcript for "${title}" to clipboard (${output.length} chars).`);
 }
 
 export function transcriptsRmCommand(idOrUrl: string): void {

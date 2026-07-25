@@ -18,6 +18,7 @@ import { depsCheckCommand, depsInstallCommand } from "./commands/deps";
 import {
   transcriptsListCommand,
   transcriptsShowCommand,
+  transcriptsCopyCommand,
   transcriptsRmCommand,
   transcriptsPathCommand,
 } from "./commands/transcripts";
@@ -101,6 +102,13 @@ transcripts
   .option("-f, --format <fmt>", "output format: md | txt | srt | json")
   .option("-o, --out <file>", "write to a file instead of stdout")
   .action((id: string, opts) => transcriptsShowCommand(id, opts));
+transcripts
+  .command("copy <id>")
+  .description("Copy a saved transcription to the clipboard")
+  .option("-f, --format <fmt>", "output format: md | txt | srt | json")
+  .action(async (id: string, opts) => {
+    await transcriptsCopyCommand(id, opts);
+  });
 transcripts.command("rm <id>").description("Delete a saved transcription").action(transcriptsRmCommand);
 transcripts.command("path").description("Print the transcripts folder path").action(transcriptsPathCommand);
 

@@ -96,6 +96,7 @@ you can find and re-export past transcripts without re-transcribing.
 orb ls                              # list all saved transcriptions (id, date, speakers, length, title)
 orb transcripts show <id>           # print one as markdown (accepts id, url, or a title fragment)
 orb transcripts show <id> -f srt -o talk.srt   # re-export in any format
+orb transcripts copy <id>           # copy one to the system clipboard (-f for format)
 orb transcripts rm <id>             # delete one
 orb transcripts path                # where they live
 ```
