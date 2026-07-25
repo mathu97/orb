@@ -39,17 +39,20 @@ export function createPkce(): Pkce {
 }
 
 export function buildAuthorizeUrl(pkce: Pkce, redirectUri: string): string {
-  const params = new URLSearchParams({
-    code: "true",
-    client_id: CLAUDE_OAUTH.clientId,
-    response_type: "code",
-    redirect_uri: redirectUri,
-    scope: CLAUDE_OAUTH.scopes,
-    code_challenge: pkce.challenge,
-    code_challenge_method: "S256",
-    state: pkce.state,
-  });
-  return `${CLAUDE_OAUTH.authorizeUrl}?${params.toString()}`;
+  // Built manually (not URLSearchParams): Anthropic's authorize endpoint expects
+  // the scope with UNENCODED colons and "+"-joined spaces (URLSearchParams would
+  // emit %3A / %20). client_id, challenge, and state are already URL-safe.
+  const scope = CLAUDE_OAUTH.scopes.replace(/ /g, "+");
+  return (
+    `${CLAUDE_OAUTH.authorizeUrl}?code=true` +
+    `&client_id=${CLAUDE_OAUTH.clientId}` +
+    `&response_type=code` +
+    `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+    `&scope=${scope}` +
+    `&code_challenge=${pkce.challenge}` +
+    `&code_challenge_method=S256` +
+    `&state=${pkce.state}`
+  );
 }
 
 /** Best-effort browser open across platforms; failure is non-fatal. */

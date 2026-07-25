@@ -96,13 +96,24 @@ async function claudeOAuthLogin(): Promise<void> {
     // Resolve via the local callback, or a pasted redirect URL / code (for a
     // browser on another machine). Whichever happens first wins.
     const manual = process.stdin.isTTY ? promptLine("…or paste the redirect URL / code here: ") : null;
-    const winner = await Promise.race<{ code: string; state?: string }>([
-      server.waitForCode,
-      manual
-        ? manual.promise.then((v) => (v ? parseCodeInput(v) : new Promise<never>(() => {})))
-        : new Promise<never>(() => {}),
-    ]);
-    manual?.cancel();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new OrbError("Timed out waiting for authorization (5 min).")), 300_000);
+      timer.unref?.();
+    });
+    let winner: { code: string; state?: string };
+    try {
+      winner = await Promise.race<{ code: string; state?: string }>([
+        server.waitForCode,
+        manual
+          ? manual.promise.then((v) => (v ? parseCodeInput(v) : new Promise<never>(() => {})))
+          : new Promise<never>(() => {}),
+        timeout,
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+      manual?.cancel();
+    }
 
     await exchangeCode({
       code: winner.code,
