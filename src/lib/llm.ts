@@ -3,6 +3,7 @@ import { Turn } from "./transcript";
 import { PROVIDERS, providerFromModel } from "./providers";
 import { applyProviderEnv, getCredential, resolveKey } from "./credentials";
 import { CLAUDE_OAUTH, getValidClaudeToken } from "./oauth";
+import { chatgptResponses, hasChatgptAuth } from "./chatgpt";
 
 export interface LlmMeta {
   title?: string;
@@ -18,6 +19,8 @@ export function hasLlmAuth(model: string): boolean {
     const cred = getCredential("anthropic");
     return Boolean(cred) || Boolean(process.env.ANTHROPIC_API_KEY);
   }
+  if (provider === "chatgpt") return hasChatgptAuth();
+  if (provider === "openai") return Boolean(resolveKey("openai")) || hasChatgptAuth();
   return Boolean(resolveKey(provider));
 }
 
@@ -120,10 +123,24 @@ async function litellmComplete(model: string, system: string, user: string): Pro
   }
 }
 
+async function chatgptComplete(model: string, system: string, user: string): Promise<string> {
+  // Strip a provider prefix; default to gpt-5 (the ChatGPT backend only serves
+  // the gpt-5 family, not chat-completions models like gpt-4o-mini).
+  const bare = model.includes("/") ? model.split("/").slice(1).join("/") : model;
+  const target = bare === "openai" || !bare ? "gpt-5" : bare;
+  return chatgptResponses(target, system, user);
+}
+
 async function complete(model: string, system: string, user: string): Promise<string> {
-  return providerFromModel(model) === "anthropic"
-    ? anthropicComplete(model, system, user)
-    : litellmComplete(model, system, user);
+  const provider = providerFromModel(model);
+  if (provider === "anthropic") return anthropicComplete(model, system, user);
+  if (provider === "chatgpt") return chatgptComplete(model, system, user);
+  // Prefer a real OpenAI API key; fall back to a ChatGPT subscription if that's
+  // all we have.
+  if (provider === "openai" && !resolveKey("openai") && hasChatgptAuth()) {
+    return chatgptComplete(model, system, user);
+  }
+  return litellmComplete(model, system, user);
 }
 
 function truncate(s: string, n: number): string {

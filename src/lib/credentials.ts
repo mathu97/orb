@@ -18,6 +18,8 @@ export interface OAuthCredential {
   /** Stored so token refresh is self-contained. */
   tokenEndpoint?: string;
   clientId?: string;
+  /** ChatGPT account id (from the OpenAI id_token) for the Responses backend. */
+  accountId?: string;
   createdAt: string;
 }
 

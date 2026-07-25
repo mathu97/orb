@@ -16,6 +16,7 @@ import {
   parseCodeInput,
   startLoopbackServer,
 } from "../lib/oauth";
+import { buildOpenAIAuthorizeUrl, exchangeOpenAICode, startOpenAILoopback } from "../lib/chatgpt";
 import { success, info, warn, dim } from "../lib/ui";
 import { OrbError } from "../lib/errors";
 import { credentialsPath } from "../lib/paths";
@@ -67,7 +68,8 @@ export async function loginCommand(
     if (!info_.oauth) {
       throw new OrbError(`OAuth is not available for '${provider}'.`, `Use an API key instead: \`orb auth login ${provider}\`.`);
     }
-    await claudeOAuthLogin();
+    if (provider === "openai") await chatgptOAuthLogin();
+    else await claudeOAuthLogin();
     return;
   }
 
@@ -128,6 +130,36 @@ async function claudeOAuthLogin(): Promise<void> {
   }
 }
 
+async function chatgptOAuthLogin(): Promise<void> {
+  const pkce = createPkce();
+  const server = await startOpenAILoopback();
+  const url = buildOpenAIAuthorizeUrl(pkce, server.redirectUri);
+
+  info("Opening your browser to sign in with ChatGPT…");
+  dim(url);
+  openBrowser(url);
+  info("Waiting for you to approve in the browser…");
+
+  try {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new OrbError("Timed out waiting for authorization (5 min).")), 300_000);
+      timer.unref?.();
+    });
+    let winner: { code: string; state: string };
+    try {
+      winner = await Promise.race<{ code: string; state: string }>([server.waitForCode, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (winner.state !== pkce.state) throw new OrbError("OAuth state mismatch.");
+    await exchangeOpenAICode(winner.code, server.redirectUri, pkce);
+    success("Signed in with ChatGPT — orb can use your subscription via --llm chatgpt/gpt-5 (experimental).");
+  } finally {
+    server.close();
+  }
+}
+
 /** A cancellable single-line prompt. Resolves null if cancelled. */
 function promptLine(query: string): { promise: Promise<string | null>; cancel: () => void } {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -163,7 +195,7 @@ export function statusCommand(): void {
     const cred = getCredential(p.id);
     const resolved = resolveKey(p.id);
     let state: string;
-    if (cred?.type === "oauth") state = pc.green(`✓ Claude OAuth${cred.expiresAt ? "" : ""}`);
+    if (cred?.type === "oauth") state = pc.green("✓ OAuth (subscription)");
     else if (cred?.type === "api_key") state = pc.green("✓ API key (stored)");
     else if (resolved) state = pc.yellow(`• env (${p.envVar})`);
     else state = pc.dim("— not set");

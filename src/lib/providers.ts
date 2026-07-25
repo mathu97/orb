@@ -15,7 +15,7 @@ export interface ProviderInfo {
 export const PROVIDERS: Record<string, ProviderInfo> = {
   deepgram: { id: "deepgram", label: "Deepgram", envVar: "DEEPGRAM_API_KEY" },
   anthropic: { id: "anthropic", label: "Anthropic / Claude", envVar: "ANTHROPIC_API_KEY", oauth: true },
-  openai: { id: "openai", label: "OpenAI", envVar: "OPENAI_API_KEY" },
+  openai: { id: "openai", label: "OpenAI / ChatGPT", envVar: "OPENAI_API_KEY", oauth: true },
   gemini: { id: "gemini", label: "Google Gemini", envVar: "GEMINI_API_KEY" },
   groq: { id: "groq", label: "Groq", envVar: "GROQ_API_KEY" },
   mistral: { id: "mistral", label: "Mistral", envVar: "MISTRAL_API_KEY" },
