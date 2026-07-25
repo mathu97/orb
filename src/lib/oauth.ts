@@ -12,12 +12,12 @@ import { getCredential, setOAuth, updateOAuth } from "./credentials";
 export const CLAUDE_OAUTH = {
   clientId: "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
   authorizeUrl: "https://claude.ai/oauth/authorize",
-  tokenUrl: "https://platform.claude.com/v1/oauth/token",
-  redirectUri: "https://platform.claude.com/oauth/code/callback",
-  // Scopes for the Claude subscription (claude.ai) authorize flow. Pairing this
-  // flow with the console-only `org:create_api_key` scope yields "Invalid
-  // request format" on the authorize page.
-  scopes: "user:profile user:inference user:sessions:claude_code user:mcp_servers",
+  // The claude.ai authorize flow for this public client is registered against
+  // the console.anthropic.com callback + token host. Using platform.claude.com
+  // here is rejected with "Invalid request format".
+  tokenUrl: "https://console.anthropic.com/v1/oauth/token",
+  redirectUri: "https://console.anthropic.com/oauth/code/callback",
+  scopes: "org:create_api_key user:profile user:inference",
   /** Beta header required when calling the Messages API with an OAuth token. */
   betaHeader: "oauth-2025-04-20",
 } as const;
@@ -82,8 +82,8 @@ interface TokenResponse {
 async function postToken(body: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch(CLAUDE_OAUTH.tokenUrl, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams(body).toString(),
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify(body),
   });
   const json = (await res.json().catch(() => ({}))) as TokenResponse;
   if (!res.ok || json.error) {
