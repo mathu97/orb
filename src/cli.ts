@@ -43,7 +43,7 @@ ${pc.bold("Examples:")}
   $ orb transcribe https://youtu.be/xyz    ${pc.dim("# print a markdown transcript")}
   $ orb transcribe <url> -f srt -o out.srt ${pc.dim("# save subtitles")}
   $ orb transcribe <url> --no-enhance      ${pc.dim("# raw diarized transcript, no LLM")}
-  $ orb auth login anthropic --oauth       ${pc.dim("# reuse your Claude subscription")}
+  $ orb auth login openai --oauth          ${pc.dim("# reuse your ChatGPT subscription")}
 
 ${pc.dim("Config lives in the central orb folder (see `orb config path`).")}`,
   );
@@ -86,7 +86,7 @@ const auth = program.command("auth").description("Manage provider credentials");
 auth
   .command("login <provider>")
   .description("Store credentials for a provider (deepgram, anthropic, openai, …)")
-  .option("--oauth", "use Claude subscription OAuth (anthropic only)")
+  .option("--oauth", "use ChatGPT subscription OAuth (openai only)")
   .option("--stdin", "read the API key from stdin (non-interactive)")
   .action((provider: string, opts) => loginCommand(provider, opts));
 auth.command("logout <provider>").description("Remove stored credentials for a provider").action(logoutCommand);

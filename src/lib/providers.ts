@@ -14,7 +14,10 @@ export interface ProviderInfo {
  */
 export const PROVIDERS: Record<string, ProviderInfo> = {
   deepgram: { id: "deepgram", label: "Deepgram", envVar: "DEEPGRAM_API_KEY" },
-  anthropic: { id: "anthropic", label: "Anthropic / Claude", envVar: "ANTHROPIC_API_KEY", oauth: true },
+  // Claude subscription OAuth is disabled: Anthropic's public-client authorize
+  // flow stopped accepting third-party requests ("Invalid request format").
+  // Claude is API-key only for now.
+  anthropic: { id: "anthropic", label: "Anthropic / Claude", envVar: "ANTHROPIC_API_KEY" },
   openai: { id: "openai", label: "OpenAI / ChatGPT", envVar: "OPENAI_API_KEY", oauth: true },
   gemini: { id: "gemini", label: "Google Gemini", envVar: "GEMINI_API_KEY" },
   groq: { id: "groq", label: "Groq", envVar: "GROQ_API_KEY" },

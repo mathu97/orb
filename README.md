@@ -104,13 +104,21 @@ Precedence: command-line flag → config file → built-in default.
 | Provider | Method | Command |
 | --- | --- | --- |
 | Deepgram | API key | `orb auth login deepgram` |
-| Anthropic / Claude | **OAuth (subscription)** or API key | `orb auth login anthropic --oauth` / `orb auth login anthropic` |
+| Anthropic / Claude | API key | `orb auth login anthropic` |
 | OpenAI / ChatGPT | **OAuth (subscription, experimental)** or API key | `orb auth login openai --oauth` / `orb auth login openai` |
 | Gemini, Groq, Mistral, DeepSeek, xAI, OpenRouter, Cohere | API key (LiteLLM) | `orb auth login <provider>` |
 
-**Subscription reuse (experimental):**
-- **Claude** — `orb auth login anthropic --oauth` signs in with your Claude plan (Claude Code's OAuth flow). Then `--llm claude-opus-4-8` runs on your subscription. *Note: Anthropic's public-client authorize flow has been intermittently rejecting third-party requests ("Invalid request format"); if it fails, use an API key for now.*
-- **ChatGPT** — `orb auth login openai --oauth` signs in with your ChatGPT plan (Codex's "Sign in with ChatGPT" flow). Then `--llm chatgpt/gpt-5` routes cleanup through the ChatGPT-backend Responses API. Undocumented/experimental; subject to OpenAI's terms.
+`orb setup` asks you to pick **Claude** (Anthropic API key) or **OpenAI** (ChatGPT
+subscription) for the cleanup step and saves it as your default.
+
+**ChatGPT subscription reuse (experimental):** `orb auth login openai --oauth` signs
+in with your ChatGPT plan using Codex's "Sign in with ChatGPT" flow; `--llm
+chatgpt/gpt-5` then routes cleanup through the ChatGPT-backend Responses API. It's
+undocumented/experimental and subject to OpenAI's terms.
+
+> Claude subscription OAuth was removed — Anthropic's public-client authorize flow
+> stopped accepting third-party requests ("Invalid request format"), so Claude is
+> API-key only for now.
 
 Credentials are stored at `~/.config/orb/credentials.json` (`600`). The
 Anthropic path is also OAuth-extensible: the store keeps refresh tokens and

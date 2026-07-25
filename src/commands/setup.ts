@@ -4,6 +4,7 @@ import pc from "picocolors";
 import { configDir } from "../lib/paths";
 import { checkDeps, installYtDlp } from "../lib/deps";
 import { getCredential } from "../lib/credentials";
+import { setConfigValue } from "../lib/config";
 import { loginCommand, statusCommand } from "./auth";
 import { Spinner, info, success, warn, dim } from "../lib/ui";
 
@@ -64,13 +65,27 @@ export async function setupCommand(): Promise<void> {
   }
   console.log();
 
-  // 3. Claude for LLM enhancement (OAuth reuses your subscription)
-  if (getCredential("anthropic")) {
-    success("Claude credentials already set.");
-  } else if (await yesNo("Sign in to Claude with OAuth (reuse your subscription for LLM cleanup)?")) {
-    await loginCommand("anthropic", { oauth: true });
+  // 3. LLM provider for transcript cleanup — pick Claude or OpenAI/ChatGPT.
+  info("Choose the LLM for transcript cleanup + speaker identification:");
+  console.log(`  ${pc.bold("1")}) Claude   ${pc.dim("— Anthropic API key")}`);
+  console.log(`  ${pc.bold("2")}) OpenAI   ${pc.dim("— sign in with your ChatGPT subscription (OAuth)")}`);
+
+  if (!process.stdin.isTTY) {
+    dim("  Non-interactive — defaulting to Claude. Add a key later: `orb auth login anthropic`.");
+    setConfigValue("transcribe.llm", "claude-opus-4-8");
   } else {
-    dim("  Later: `orb auth login anthropic --oauth`  (or `orb auth login anthropic` for an API key)");
+    const choice = (await ask("Pick 1 or 2 [1]: ")).trim() || "1";
+    if (choice === "2") {
+      if (getCredential("openai")) success("ChatGPT credentials already set.");
+      else await loginCommand("openai", { oauth: true });
+      setConfigValue("transcribe.llm", "chatgpt/gpt-5");
+      success("Default LLM → chatgpt/gpt-5 (your ChatGPT subscription)");
+    } else {
+      if (getCredential("anthropic")) success("Claude credentials already set.");
+      else await loginCommand("anthropic", {});
+      setConfigValue("transcribe.llm", "claude-opus-4-8");
+      success("Default LLM → claude-opus-4-8 (Anthropic API key)");
+    }
   }
   console.log();
 
