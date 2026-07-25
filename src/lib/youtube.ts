@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { OrbError } from "./errors";
+import { resolveYtDlp } from "./deps";
 
 export interface VideoMeta {
   id: string;
@@ -14,7 +15,7 @@ export interface VideoMeta {
   webpageUrl?: string;
 }
 
-const YT_DLP_HINT = "Install it: `brew install yt-dlp` (macOS) or `pipx install yt-dlp`.";
+const YT_DLP_HINT = "Install it automatically with `orb deps install` (or `orb setup`).";
 
 function notFound(cmd: string): OrbError {
   return new OrbError(
@@ -25,7 +26,7 @@ function notFound(cmd: string): OrbError {
 
 function run(args: string[]): Promise<{ stdout: string; stderr: string; code: number }> {
   return new Promise((resolve, reject) => {
-    const child = spawn("yt-dlp", args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(resolveYtDlp(), args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d) => (stdout += d.toString()));
@@ -71,7 +72,7 @@ export async function downloadAudio(url: string, onProgress?: (pct: string) => v
   const outTemplate = path.join(dir, "audio.%(ext)s");
   const args = ["-f", "bestaudio/best", "--no-playlist", "-o", outTemplate, "--newline", url];
 
-  const child = spawn("yt-dlp", args, { stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(resolveYtDlp(), args, { stdio: ["ignore", "pipe", "pipe"] });
   let stderr = "";
   child.stderr.on("data", (d) => (stderr += d.toString()));
   if (onProgress) {

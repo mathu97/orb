@@ -2,10 +2,10 @@ import fs from "fs";
 import readline from "readline";
 import pc from "picocolors";
 import { configDir } from "../lib/paths";
-import { ensureYtDlp } from "../lib/youtube";
+import { checkDeps, installYtDlp } from "../lib/deps";
 import { getCredential } from "../lib/credentials";
 import { loginCommand, statusCommand } from "./auth";
-import { info, success, warn, dim } from "../lib/ui";
+import { Spinner, info, success, warn, dim } from "../lib/ui";
 
 function ask(question: string): Promise<string> {
   return new Promise((resolve) => {
@@ -32,14 +32,26 @@ export async function setupCommand(): Promise<void> {
   dim("  Override anytime by exporting ORB_CONFIG_HOME=/path/to/folder");
   console.log();
 
-  // 1. yt-dlp
-  try {
-    const v = await ensureYtDlp();
-    success(`yt-dlp found (${v})`);
-  } catch {
-    warn("yt-dlp is not installed — required to fetch YouTube audio.");
-    dim("  Install: `brew install yt-dlp` (macOS) or `pipx install yt-dlp`.");
+  // 1. System dependencies (yt-dlp required; ffmpeg optional)
+  const deps = await checkDeps();
+  const ytdlp = deps.find((d) => d.name === "yt-dlp");
+  if (ytdlp?.ok) {
+    success(`yt-dlp ready — ${ytdlp.detail}`);
+  } else if (await yesNo("yt-dlp is required to fetch YouTube audio. Install it now?")) {
+    const sp = new Spinner("Installing yt-dlp…").start();
+    try {
+      const where = await installYtDlp((msg) => sp.update(msg));
+      sp.stop(pc.green("✓"), `Installed yt-dlp → ${where}`);
+    } catch (e) {
+      sp.fail("yt-dlp install failed");
+      warn(e instanceof Error ? e.message : String(e));
+      dim("  Try manually: `orb deps install` or https://github.com/yt-dlp/yt-dlp#installation");
+    }
+  } else {
+    dim("  Later: `orb deps install`");
   }
+  const ffmpeg = deps.find((d) => d.name === "ffmpeg");
+  if (ffmpeg && !ffmpeg.ok) dim("  ffmpeg not found — optional, not needed for transcription.");
   console.log();
 
   // 2. Deepgram (required for transcription)

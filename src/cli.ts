@@ -14,6 +14,7 @@ import {
 } from "./commands/config";
 import { completionScript } from "./commands/completion";
 import { setupCommand } from "./commands/setup";
+import { depsCheckCommand, depsInstallCommand } from "./commands/deps";
 
 function handleError(e: unknown): never {
   if (e instanceof OrbError) {
@@ -76,6 +77,10 @@ program
   });
 
 program.command("setup").description("Interactive first-time setup (central folder, deps, credentials)").action(setupCommand);
+
+const deps = program.command("deps").description("Check or install external dependencies (yt-dlp)");
+deps.command("check", { isDefault: true }).description("Report dependency status").action(depsCheckCommand);
+deps.command("install").description("Install missing dependencies (self-contained yt-dlp)").action(depsInstallCommand);
 
 const auth = program.command("auth").description("Manage provider credentials");
 auth

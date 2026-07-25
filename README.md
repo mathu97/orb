@@ -23,18 +23,24 @@ orb transcribe https://www.youtube.com/watch?v=…
 
 ## Install
 
-Requires **Node ≥ 18** and **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** on your PATH
-(used to fetch audio + metadata). No ffmpeg needed — audio is sent to Deepgram in
-its native container.
+Requires only **Node ≥ 18**. orb installs its one external dependency
+(**[yt-dlp](https://github.com/yt-dlp/yt-dlp)**, for fetching audio + metadata)
+for you — a self-contained standalone binary dropped into the orb folder, so you
+don't need Homebrew, Python, or sudo. `ffmpeg` is **not** required (audio is sent
+to Deepgram in its native container).
 
 ```bash
-# yt-dlp
-brew install yt-dlp        # macOS  (or: pipx install yt-dlp)
-
-# orb
 git clone https://github.com/mathu97/orb && cd orb
-npm install                # builds automatically
+npm install                # installs node deps + builds
 npm link                   # puts `orb` on your PATH
+orb setup                  # installs yt-dlp + stores credentials
+```
+
+Manage the external binary directly if you like:
+
+```bash
+orb deps check             # show dependency status
+orb deps install           # download/upgrade the self-contained yt-dlp
 ```
 
 ## Setup
