@@ -14,7 +14,10 @@ export const CLAUDE_OAUTH = {
   authorizeUrl: "https://claude.ai/oauth/authorize",
   tokenUrl: "https://platform.claude.com/v1/oauth/token",
   redirectUri: "https://platform.claude.com/oauth/code/callback",
-  scopes: "org:create_api_key user:profile user:inference",
+  // Scopes for the Claude subscription (claude.ai) authorize flow. Pairing this
+  // flow with the console-only `org:create_api_key` scope yields "Invalid
+  // request format" on the authorize page.
+  scopes: "user:profile user:inference user:sessions:claude_code user:mcp_servers",
   /** Beta header required when calling the Messages API with an OAuth token. */
   betaHeader: "oauth-2025-04-20",
 } as const;
@@ -37,16 +40,22 @@ export function createPkce(): Pkce {
 }
 
 export function buildAuthorizeUrl(pkce: Pkce): string {
-  const u = new URL(CLAUDE_OAUTH.authorizeUrl);
-  u.searchParams.set("code", "true");
-  u.searchParams.set("client_id", CLAUDE_OAUTH.clientId);
-  u.searchParams.set("response_type", "code");
-  u.searchParams.set("redirect_uri", CLAUDE_OAUTH.redirectUri);
-  u.searchParams.set("scope", CLAUDE_OAUTH.scopes);
-  u.searchParams.set("code_challenge", pkce.challenge);
-  u.searchParams.set("code_challenge_method", "S256");
-  u.searchParams.set("state", pkce.state);
-  return u.toString();
+  // Build the query manually with encodeURIComponent so scope spaces become
+  // %20 (URLSearchParams would emit "+", which some OAuth servers reject).
+  const params: Record<string, string> = {
+    code: "true",
+    client_id: CLAUDE_OAUTH.clientId,
+    response_type: "code",
+    redirect_uri: CLAUDE_OAUTH.redirectUri,
+    scope: CLAUDE_OAUTH.scopes,
+    code_challenge: pkce.challenge,
+    code_challenge_method: "S256",
+    state: pkce.state,
+  };
+  const query = Object.entries(params)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join("&");
+  return `${CLAUDE_OAUTH.authorizeUrl}?${query}`;
 }
 
 /** Best-effort browser open across platforms; failure is non-fatal. */
